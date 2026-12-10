@@ -8,6 +8,7 @@ import {
   Check,
   Download,
   Eye,
+  FolderCog,
   Image as ImageIcon,
   Layers,
   Palette,
@@ -15,6 +16,7 @@ import {
   Redo2,
   RotateCcw,
   Search,
+  ShieldAlert,
   Sparkles,
   Trash2,
   Type,
@@ -24,6 +26,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+import { AUTHORIZED_ADMIN_UID } from './firebaseClient';
 import PosterCanvasView from './PosterCanvasView';
 import {
   BACKGROUND_STYLES,
@@ -34,7 +37,6 @@ import {
   starterPosterTemplates,
 } from './posterTemplates';
 import { exportPosterImage } from './posterExport';
-import { fetchPublishedPosterTemplates } from './storeService';
 
 const QUICK_COLORS = [
   '#ffffff',
@@ -83,15 +85,60 @@ function findFreeSlotY(elements) {
   return 48;
 }
 
-export default function PosterStudio() {
-  const [templates, setTemplates] = useState(starterPosterTemplates);
-  const [loadingTemplates, setLoadingTemplates] = useState(true);
+export default function PosterStudio({
+  user,
+  templates: firestoreTemplates = [],
+  posterRulesMissing = false,
+  onSeedStarterTemplates,
+  onOpenManageTemplates,
+}) {
+  // Strict defense-in-depth guard inside PosterStudio component
+  if (!user || user.uid !== AUTHORIZED_ADMIN_UID) {
+    return (
+      <div className="admin-panel">
+        <div className="admin-denied-box" role="alert">
+          <div className="admin-denied-head">
+            <ShieldAlert size={20} />
+            <strong>Unauthorized Admin</strong>
+          </div>
+          <p>
+            Poster Studio is strictly restricted to the authorized VirIntern Store administrator.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <AdminPosterStudioWorkspace
+      firestoreTemplates={firestoreTemplates}
+      posterRulesMissing={posterRulesMissing}
+      onSeedStarterTemplates={onSeedStarterTemplates}
+      onOpenManageTemplates={onOpenManageTemplates}
+    />
+  );
+}
+
+function AdminPosterStudioWorkspace({
+  firestoreTemplates,
+  posterRulesMissing,
+  onSeedStarterTemplates,
+  onOpenManageTemplates,
+}) {
+  const activeFirestoreTemplates = useMemo(
+    () => firestoreTemplates.filter((t) => !t.archived),
+    [firestoreTemplates]
+  );
+
+  const templates =
+    activeFirestoreTemplates.length > 0 ? activeFirestoreTemplates : starterPosterTemplates;
 
   // Gallery filters & preview modal
   const [activeCategory, setActiveCategory] = useState('All Templates');
   const [activeFormat, setActiveFormat] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewTemplate, setPreviewTemplate] = useState(null);
+  const [finishedPreviewOpen, setFinishedPreviewOpen] = useState(false);
 
   // Active editor state + undo/redo stack
   const [originalTemplate, setOriginalTemplate] = useState(null);
@@ -108,38 +155,19 @@ export default function PosterStudio() {
 
   // Stage container measurement for responsive scaling
   const stageBoxRef = useRef(null);
-  const [stageBounds, setStageBounds] = useState({ width: 520, height: 620 });
+  const [stageBounds, setStageBounds] = useState({ width: 520, height: 600 });
   const dragSnapshotRef = useRef(null);
-
-  useEffect(() => {
-    let active = true;
-    fetchPublishedPosterTemplates()
-      .then((res) => {
-        if (!active) return;
-        if (Array.isArray(res.templates) && res.templates.length > 0) {
-          setTemplates(res.templates);
-        }
-        setLoadingTemplates(false);
-      })
-      .catch(() => {
-        if (!active) return;
-        setLoadingTemplates(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!draft || !stageBoxRef.current) return;
     const node = stageBoxRef.current;
     const updateSize = () => {
       const rect = node.getBoundingClientRect();
-      const padW = window.innerWidth < 760 ? 24 : 56;
-      const padH = window.innerWidth < 760 ? 24 : 48;
+      const padW = window.innerWidth < 760 ? 24 : 52;
+      const padH = window.innerWidth < 760 ? 24 : 44;
       setStageBounds({
         width: Math.max(240, rect.width - padW),
-        height: Math.max(260, Math.min(680, rect.height - padH || 600)),
+        height: Math.max(260, Math.min(640, rect.height - padH || 580)),
       });
     };
     updateSize();
@@ -192,9 +220,9 @@ export default function PosterStudio() {
     setEditingId(null);
     setZoom(1);
     setPreviewTemplate(null);
+    setFinishedPreviewOpen(false);
     setStudioNotice('');
     setStudioError('');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleUndo = () => {
@@ -351,44 +379,41 @@ export default function PosterStudio() {
     }
   };
 
-  // Gallery Mode
+  // Embedded Admin Template Picker View
   if (!draft) {
     return (
-      <main className="studio-page">
-        <section className="studio-hero">
-          <div className="container studio-hero-inner">
-            <div>
-              <div className="eyebrow">
-                <span className="eyebrow-dot" /> VIRINTERN POSTER STUDIO
-              </div>
-              <h1>
-                Customize posters
-                <br />
-                <span>right on screen.</span>
-              </h1>
-              <p>
-                Pick a template, click any text to edit live, adjust colors and layout, and download
-                a print-ready PNG or JPG without leaving your browser.
-              </p>
-            </div>
-            <div className="studio-hero-meta">
-              <div>
-                <strong>{templates.length}</strong>
-                <span>Curated Templates</span>
-              </div>
-              <div>
-                <strong>3 Formats</strong>
-                <span>Portrait · Square · Landscape</span>
-              </div>
-              <div>
-                <strong>HD Export</strong>
-                <span>PNG &amp; JPG Instant Download</span>
-              </div>
-            </div>
+      <section className="admin-studio-embedded">
+        <div className="admin-panel admin-studio-header-panel">
+          <div>
+            <h3>Admin Poster Studio</h3>
+            <p>
+              Select any template below to customize headings, descriptions, fonts, colors, and
+              backgrounds on screen, preview the finished poster, and export in PNG or JPG.
+            </p>
           </div>
-        </section>
+          <div className="admin-actions-row">
+            {firestoreTemplates.length === 0 && !posterRulesMissing && onSeedStarterTemplates && (
+              <button
+                type="button"
+                className="admin-btn-secondary"
+                onClick={onSeedStarterTemplates}
+              >
+                <Plus size={15} /> Import 12 Starter Templates
+              </button>
+            )}
+            {onOpenManageTemplates && (
+              <button
+                type="button"
+                className="button button-dark"
+                onClick={onOpenManageTemplates}
+              >
+                <FolderCog size={15} /> Manage Templates
+              </button>
+            )}
+          </div>
+        </div>
 
-        <section className="container studio-gallery-section">
+        <div className="admin-panel">
           <div className="studio-filter-bar">
             <div className="category-tabs" role="tablist" aria-label="Poster categories">
               {categories.map((cat) => (
@@ -433,14 +458,12 @@ export default function PosterStudio() {
             </div>
           </div>
 
-          {loadingTemplates && templates.length === 0 ? (
-            <div className="empty-state">Loading poster templates...</div>
-          ) : filteredTemplates.length === 0 ? (
+          {filteredTemplates.length === 0 ? (
             <div className="empty-state">
               No templates match your filter. Try selecting another category or format.
             </div>
           ) : (
-            <div className="poster-gallery-grid">
+            <div className="poster-gallery-grid admin-poster-gallery-grid">
               {filteredTemplates.map((tpl) => {
                 const fmtMeta = POSTER_FORMATS[tpl.format] || POSTER_FORMATS.portrait;
                 return (
@@ -449,9 +472,9 @@ export default function PosterStudio() {
                       className="poster-tpl-thumb"
                       onClick={() => setPreviewTemplate(clonePosterTemplate(tpl))}
                     >
-                      <PosterCanvasView template={tpl} maxWidth={270} maxHeight={290} />
+                      <PosterCanvasView template={tpl} maxWidth={230} maxHeight={255} />
                       <div className="poster-tpl-hover-cta">
-                        <Eye size={15} /> Preview template
+                        <Eye size={15} /> Preview
                       </div>
                     </div>
                     <div className="poster-tpl-body">
@@ -472,7 +495,7 @@ export default function PosterStudio() {
                           className="button button-dark studio-btn-sm"
                           onClick={() => openEditorWithTemplate(tpl)}
                         >
-                          Customize <ArrowRight size={14} />
+                          Edit Poster <ArrowRight size={14} />
                         </button>
                       </div>
                     </div>
@@ -481,7 +504,7 @@ export default function PosterStudio() {
               })}
             </div>
           )}
-        </section>
+        </div>
 
         {previewTemplate && (
           <div className="checkout-backdrop" onClick={() => setPreviewTemplate(null)}>
@@ -502,7 +525,7 @@ export default function PosterStudio() {
 
               <div className="poster-preview-grid">
                 <div className="poster-preview-stage">
-                  <PosterCanvasView template={previewTemplate} maxWidth={380} maxHeight={460} />
+                  <PosterCanvasView template={previewTemplate} maxWidth={360} maxHeight={430} />
                 </div>
 
                 <div className="poster-preview-info">
@@ -552,136 +575,139 @@ export default function PosterStudio() {
                     </div>
                   )}
 
-                  <p className="poster-preview-note">
-                    No design software or login needed. Edit headings, contact details, fonts,
-                    colors, and export in PNG or JPG.
-                  </p>
-
                   <button
                     type="button"
                     className="button button-dark poster-launch-btn"
                     onClick={() => openEditorWithTemplate(previewTemplate)}
                   >
-                    <Sparkles size={16} /> Customize This Poster
+                    <Sparkles size={16} /> Open in Poster Editor
                   </button>
                 </div>
               </div>
             </div>
           </div>
         )}
-      </main>
+      </section>
     );
   }
 
-  // Editor Mode
+  // Embedded Admin Poster Editor Mode
   return (
-    <main className="studio-editor-page">
-      <div className="studio-toolbar">
-        <div className="container studio-toolbar-inner">
-          <div className="studio-toolbar-left">
-            <button
-              type="button"
-              className="studio-tool-btn"
-              onClick={() => setDraft(null)}
-            >
-              <ArrowLeft size={15} /> Templates
-            </button>
-            <select
-              aria-label="Switch poster template"
-              className="studio-template-select"
-              value={draft.id}
-              onChange={(e) => {
-                const found = templates.find((t) => t.id === e.target.value);
-                if (found) openEditorWithTemplate(found);
-              }}
-            >
-              {templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.title} ({t.format})
-                </option>
-              ))}
-            </select>
-          </div>
+    <section className="admin-studio-editor-wrap">
+      <div className="admin-studio-toolbar">
+        <div className="studio-toolbar-left">
+          <button
+            type="button"
+            className="studio-tool-btn"
+            onClick={() => setDraft(null)}
+          >
+            <ArrowLeft size={15} /> Templates
+          </button>
+          <select
+            aria-label="Switch poster template"
+            className="studio-template-select"
+            value={draft.id}
+            onChange={(e) => {
+              const found = templates.find((t) => t.id === e.target.value);
+              if (found) openEditorWithTemplate(found);
+            }}
+          >
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title} ({t.format})
+              </option>
+            ))}
+          </select>
+        </div>
 
-          <div className="studio-toolbar-center">
-            <button
-              type="button"
-              className="studio-tool-btn"
-              onClick={handleUndo}
-              disabled={past.length === 0}
-              title="Undo"
-            >
-              <Undo2 size={15} /> Undo
-            </button>
-            <button
-              type="button"
-              className="studio-tool-btn"
-              onClick={handleRedo}
-              disabled={future.length === 0}
-              title="Redo"
-            >
-              <Redo2 size={15} /> Redo
-            </button>
-            <button
-              type="button"
-              className="studio-tool-btn"
-              onClick={handleReset}
-              title="Reset to original"
-            >
-              <RotateCcw size={15} /> Reset
-            </button>
+        <div className="studio-toolbar-center">
+          <button
+            type="button"
+            className="studio-tool-btn"
+            onClick={handleUndo}
+            disabled={past.length === 0}
+            title="Undo"
+          >
+            <Undo2 size={15} /> Undo
+          </button>
+          <button
+            type="button"
+            className="studio-tool-btn"
+            onClick={handleRedo}
+            disabled={future.length === 0}
+            title="Redo"
+          >
+            <Redo2 size={15} /> Redo
+          </button>
+          <button
+            type="button"
+            className="studio-tool-btn"
+            onClick={handleReset}
+            title="Reset to original"
+          >
+            <RotateCcw size={15} /> Reset
+          </button>
 
-            <div className="studio-zoom-group">
-              <button
-                type="button"
-                className="studio-tool-icon"
-                onClick={() => setZoom((z) => Math.max(0.55, Math.round((z - 0.15) * 100) / 100))}
-                aria-label="Zoom out"
-              >
-                <ZoomOut size={15} />
-              </button>
-              <button
-                type="button"
-                className="studio-zoom-readout"
-                onClick={() => setZoom(1)}
-                title="Reset zoom to Fit"
-              >
-                {Math.round(zoom * 100)}%
-              </button>
-              <button
-                type="button"
-                className="studio-tool-icon"
-                onClick={() => setZoom((z) => Math.min(1.6, Math.round((z + 0.15) * 100) / 100))}
-                aria-label="Zoom in"
-              >
-                <ZoomIn size={15} />
-              </button>
-            </div>
-          </div>
-
-          <div className="studio-toolbar-right">
+          <div className="studio-zoom-group">
             <button
               type="button"
-              className="button button-primary studio-export-btn"
-              onClick={() => handleExport('png')}
-              disabled={Boolean(exportingFormat)}
+              className="studio-tool-icon"
+              onClick={() => setZoom((z) => Math.max(0.55, Math.round((z - 0.15) * 100) / 100))}
+              aria-label="Zoom out"
             >
-              <Download size={15} /> {exportingFormat === 'png' ? 'Exporting...' : 'Download PNG'}
+              <ZoomOut size={15} />
             </button>
             <button
               type="button"
-              className="button button-dark studio-export-btn"
-              onClick={() => handleExport('jpg')}
-              disabled={Boolean(exportingFormat)}
+              className="studio-zoom-readout"
+              onClick={() => setZoom(1)}
+              title="Reset zoom to Fit"
             >
-              <Download size={15} /> {exportingFormat === 'jpg' ? 'Exporting...' : 'Download JPG'}
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              className="studio-tool-icon"
+              onClick={() => setZoom((z) => Math.min(1.6, Math.round((z + 0.15) * 100) / 100))}
+              aria-label="Zoom in"
+            >
+              <ZoomIn size={15} />
             </button>
           </div>
+        </div>
+
+        <div className="studio-toolbar-right">
+          <button
+            type="button"
+            className="studio-tool-btn"
+            onClick={() => {
+              setEditingId(null);
+              setFinishedPreviewOpen(true);
+            }}
+          >
+            <Eye size={15} /> Preview
+          </button>
+          <button
+            type="button"
+            className="button button-primary studio-export-btn"
+            onClick={() => handleExport('png')}
+            disabled={Boolean(exportingFormat)}
+          >
+            <Download size={15} /> {exportingFormat === 'png' ? 'Exporting...' : 'PNG'}
+          </button>
+          <button
+            type="button"
+            className="button button-dark studio-export-btn"
+            onClick={() => handleExport('jpg')}
+            disabled={Boolean(exportingFormat)}
+          >
+            <Download size={15} /> {exportingFormat === 'jpg' ? 'Exporting...' : 'JPG'}
+          </button>
         </div>
       </div>
 
       {(studioNotice || studioError) && (
-        <div className="container studio-banner-wrap">
+        <div className="studio-banner-wrap">
           {studioNotice && (
             <div className="admin-status-banner">
               <Check size={16} /> <span>{studioNotice}</span>
@@ -695,11 +721,11 @@ export default function PosterStudio() {
         </div>
       )}
 
-      <div className="container studio-workspace">
+      <div className="studio-workspace admin-studio-workspace">
         <section className="studio-stage-column">
           <div className="studio-stage-hint">
             <span>
-              Click text to select · Click again or double-click to edit on poster · Drag to move
+              Click text to select · Click again or double-click to edit directly · Drag to move
             </span>
             <strong>
               {draft.width}×{draft.height}px
@@ -731,7 +757,7 @@ export default function PosterStudio() {
           </div>
         </section>
 
-        <aside className="studio-inspector">
+        <aside className="studio-inspector admin-studio-inspector">
           <div className="studio-inspector-tabs">
             <button
               type="button"
@@ -1052,6 +1078,56 @@ export default function PosterStudio() {
           </div>
         </aside>
       </div>
-    </main>
+
+      {finishedPreviewOpen && (
+        <div className="checkout-backdrop" onClick={() => setFinishedPreviewOpen(false)}>
+          <div className="poster-preview-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="poster-preview-head">
+              <div>
+                <div className="eyebrow dark-eyebrow">FINISHED POSTER PREVIEW</div>
+                <h2>{draft.title}</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setFinishedPreviewOpen(false)}
+                aria-label="Close finished preview"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="poster-finished-preview-stage">
+              <PosterCanvasView template={draft} maxWidth={520} maxHeight={540} />
+            </div>
+
+            <div className="poster-finished-preview-actions">
+              <button
+                type="button"
+                className="studio-tool-btn"
+                onClick={() => setFinishedPreviewOpen(false)}
+              >
+                Continue Editing
+              </button>
+              <button
+                type="button"
+                className="button button-primary"
+                onClick={() => handleExport('png')}
+                disabled={Boolean(exportingFormat)}
+              >
+                <Download size={15} /> Download PNG ({draft.width}×{draft.height})
+              </button>
+              <button
+                type="button"
+                className="button button-dark"
+                onClick={() => handleExport('jpg')}
+                disabled={Boolean(exportingFormat)}
+              >
+                <Download size={15} /> Download JPG ({draft.width}×{draft.height})
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

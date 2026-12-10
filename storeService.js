@@ -636,30 +636,14 @@ function normalizePosterTemplateDoc(data) {
   };
 }
 
-export async function fetchPublishedPosterTemplates() {
-  try {
-    const tq = query(
-      collection(db, 'posterTemplates'),
-      where('published', '==', true),
-      where('archived', '==', false),
-      limit(100)
-    );
-    const snap = await getDocs(tq);
-    const list = snap.docs.map((d) => normalizePosterTemplateDoc({ ...d.data(), id: d.id }));
-    if (list.length > 0) {
-      return { templates: list, isStarterFallback: false };
-    }
-    return { templates: starterPosterTemplates, isStarterFallback: true };
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    if (msg.includes('Missing or insufficient permissions') || msg.includes('permission-denied')) {
-      return { templates: starterPosterTemplates, isStarterFallback: true, rulesPending: true };
-    }
-    return { templates: starterPosterTemplates, isStarterFallback: true };
+function assertAuthorizedAdmin() {
+  if (!auth.currentUser || auth.currentUser.uid !== AUTHORIZED_ADMIN_UID) {
+    throw new Error('Unauthorized Admin');
   }
 }
 
 export async function seedStarterPosterTemplates() {
+  assertAuthorizedAdmin();
   for (const tpl of starterPosterTemplates) {
     const clean = normalizePosterTemplateDoc(tpl);
     try {
@@ -689,6 +673,7 @@ export async function seedStarterPosterTemplates() {
 }
 
 export async function saveAdminPosterTemplate(templateInput, isNew) {
+  assertAuthorizedAdmin();
   const cleanId = String(templateInput.id || `tpl-${Date.now().toString(36)}`)
     .trim()
     .replace(/[^a-zA-Z0-9_-]/g, '-')
@@ -723,6 +708,7 @@ export async function saveAdminPosterTemplate(templateInput, isNew) {
 }
 
 export async function updateAdminPosterTemplateFlags(template, patch) {
+  assertAuthorizedAdmin();
   const path = `posterTemplates/${template.id}`;
   try {
     const snap = await getDoc(doc(db, 'posterTemplates', template.id));
@@ -741,6 +727,7 @@ export async function updateAdminPosterTemplateFlags(template, patch) {
 }
 
 export async function deleteAdminPosterTemplate(templateId) {
+  assertAuthorizedAdmin();
   try {
     await deleteDoc(doc(db, 'posterTemplates', templateId));
   } catch (err) {

@@ -32,7 +32,6 @@ import {
 import { ErrorBoundary } from './ErrorBoundary';
 import AdminLogin from './AdminLogin';
 import AdminDashboard from './AdminDashboard';
-import PosterStudio from './PosterStudio';
 import './styles.css';
 
 function Logo() {
@@ -56,9 +55,6 @@ function Header() {
           <a href="/#products" onClick={() => setOpen(false)}>
             Explore products
           </a>
-          <Link to="/poster-studio" onClick={() => setOpen(false)}>
-            Poster Studio
-          </Link>
           <a href="/#about" onClick={() => setOpen(false)}>
             About
           </a>
@@ -686,7 +682,6 @@ function Footer() {
         </div>
         <div className="footer-links">
           <a href="/#products">Products</a>
-          <Link to="/poster-studio">Poster Studio</Link>
           <a href="/#about">About</a>
           <a href="mailto:support@virintern.com">Contact</a>
           <Link to="/admin/login" className="footer-admin-link">Admin Login</Link>
@@ -707,10 +702,17 @@ function App() {
         <Header />
         <Routes>
           <Route path="/" element={<Home />} />
-          <Route path="/poster-studio" element={<PosterStudio />} />
           <Route path="/product/:slug" element={<ProductPage />} />
           <Route path="/admin/login" element={<AdminLogin />} />
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          <Route
+            path="/admin/poster-studio"
+            element={<AdminDashboard initialTab="poster-studio" denyUnauthenticated />}
+          />
+          <Route
+            path="/poster-studio"
+            element={<AdminDashboard initialTab="poster-studio" denyUnauthenticated />}
+          />
           <Route path="/admin" element={<Navigate to="/admin/dashboard" replace />} />
           <Route
             path="*"

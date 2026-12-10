@@ -417,7 +417,7 @@
     },
     "/posterTemplates/{templateId}": {
       "schema": { "$ref": "#/entities/PosterTemplate" },
-      "description": "Customizable Poster Studio templates; published non-archived templates are readable publicly, writes restricted to admin UID."
+      "description": "Admin-only Poster Studio templates; strictly admin-only read and write."
     }
   }
 }

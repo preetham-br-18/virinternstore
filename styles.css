@@ -276,4 +276,40 @@
   .admin-poster-field-controls{grid-template-columns:repeat(3,1fr)}
 }
 
+/* Admin Dashboard Sidebar & Embedded Poster Studio */
+.admin-layout{display:grid;grid-template-columns:230px 1fr;gap:22px;align-items:start}
+.admin-layout-single{display:block}
+.admin-sidebar{background:#fff;border:1px solid #e7eaf0;border-radius:12px;padding:14px 10px;display:grid;gap:4px;position:sticky;top:96px}
+.admin-sidebar-section{font-size:9px;font-weight:800;letter-spacing:1.3px;color:#8a94a5;padding:10px 10px 4px}
+.admin-sidebar button{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:#4a556a;border-radius:8px;padding:10px 12px;font-size:12px;font-weight:700;cursor:pointer;text-align:left;min-height:42px;transition:.15s}
+.admin-sidebar button:hover{background:#f4f6fa;color:#17233e}
+.admin-sidebar button.active{background:#172747;color:#fff}
+.admin-main-col{min-width:0}
+
+.admin-studio-header-panel{display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap}
+.admin-studio-header-panel p{margin:4px 0 0;max-width:560px}
+.admin-poster-gallery-grid{grid-template-columns:repeat(3,1fr)}
+.admin-studio-editor-wrap{display:grid;gap:16px}
+.admin-studio-toolbar{background:#fff;border:1px solid #e7eaf0;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.admin-studio-workspace{padding-top:0;grid-template-columns:1fr 330px}
+.admin-studio-inspector{position:sticky;top:96px}
+.poster-finished-preview-stage{background:#f3f5f8;border-radius:12px;padding:22px;display:grid;place-items:center}
+.poster-finished-preview-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-top:18px}
+
+@media(max-width:1060px){
+  .admin-layout{grid-template-columns:1fr}
+  .admin-sidebar{position:static;display:flex;flex-wrap:wrap;gap:6px;padding:12px}
+  .admin-sidebar-section{display:none}
+  .admin-sidebar button{padding:9px 12px}
+  .admin-studio-workspace{grid-template-columns:1fr}
+  .admin-studio-inspector{position:static}
+}
+@media(max-width:960px){
+  .admin-poster-gallery-grid{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:640px){
+  .admin-poster-gallery-grid{grid-template-columns:1fr}
+}
+
+
 

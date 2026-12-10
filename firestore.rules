@@ -301,10 +301,10 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
     }
 
-    // Poster Studio templates: Public reads published + non-archived templates; Admin full control
+    // Poster Studio templates: Strictly Admin-only read, list, create, update, delete
     match /posterTemplates/{templateId} {
-      allow get: if isValidId(templateId) && (isAdmin() || (existing().published == true && existing().archived == false));
-      allow list: if isAdmin() || (existing().published == true && existing().archived == false);
+      allow get: if isAdmin() && isValidId(templateId);
+      allow list: if isAdmin();
       allow create: if isAdmin()
         && isValidId(templateId)
         && isValidPosterTemplate(incoming())

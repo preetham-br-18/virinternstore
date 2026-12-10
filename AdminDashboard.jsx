@@ -13,6 +13,7 @@ import {
   LayoutTemplate,
   LogOut,
   Package,
+  Palette,
   Plus,
   RefreshCw,
   ShieldAlert,
@@ -48,6 +49,7 @@ import {
 } from './storeService';
 import { formatPrice } from './products';
 import PosterCanvasView from './PosterCanvasView';
+import PosterStudio from './PosterStudio';
 import {
   BACKGROUND_STYLES,
   POSTER_CATEGORIES,
@@ -187,13 +189,16 @@ const EMPTY_POSTER_FORM = {
   ],
 };
 
-export default function AdminDashboard() {
+export default function AdminDashboard({
+  initialTab = 'overview',
+  denyUnauthenticated = false,
+}) {
   const navigate = useNavigate();
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState(null);
   const [unauthorized, setUnauthorized] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState('overview');
+  const [tab, setTab] = useState(initialTab);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
@@ -285,11 +290,20 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       if (!currentUser) {
         setAuthReady(true);
         setUser(null);
-        navigate('/admin/login', { replace: true });
+        setLoading(false);
+        if (denyUnauthenticated) {
+          setUnauthorized(true);
+        } else {
+          navigate('/admin/login', { replace: true });
+        }
         return;
       }
 
@@ -314,7 +328,7 @@ export default function AdminDashboard() {
       }
     });
     return unsub;
-  }, [navigate, loadData]);
+  }, [navigate, loadData, denyUnauthenticated]);
 
   const stats = useMemo(() => {
     const published = products.filter((p) => p.published && !p.archived).length;
@@ -703,12 +717,28 @@ export default function AdminDashboard() {
                 <ShieldAlert size={20} />
                 <strong>Unauthorized Admin</strong>
               </div>
-              <p>
-                Signed in as <b>{user?.email || user?.uid}</b> (UID: <code>{user?.uid}</code>). Only the authorized administrator UID can access the VirIntern Store Dashboard.
-              </p>
-              <button type="button" className="button button-dark" onClick={handleLogout}>
-                <LogOut size={16} /> Sign out
-              </button>
+              {user ? (
+                <>
+                  <p>
+                    Signed in as <b>{user.email || user.uid}</b> (UID: <code>{user.uid}</code>).
+                    Only the authorized administrator UID can access the VirIntern Store Dashboard
+                    and Poster Studio.
+                  </p>
+                  <button type="button" className="button button-dark" onClick={handleLogout}>
+                    <LogOut size={16} /> Sign out
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Access Denied. Poster Studio and Store Controls are restricted exclusively to
+                    the authorized VirIntern Store administrator.
+                  </p>
+                  <Link to="/admin/login" className="button button-dark">
+                    Go to Admin Login
+                  </Link>
+                </>
+              )}
             </div>
             <div className="admin-auth-footer">
               <Link to="/" className="admin-back-store">
@@ -749,94 +779,106 @@ export default function AdminDashboard() {
       </div>
 
       <div className="container admin-body">
-        {!rulesMissing && (
-          <div className="admin-tabs">
-            <button
-              type="button"
-              className={tab === 'overview' ? 'active' : ''}
-              onClick={() => setTab('overview')}
-            >
-              <Layers size={15} /> Overview
-            </button>
-            <button
-              type="button"
-              className={tab === 'products' ? 'active' : ''}
-              onClick={() => setTab('products')}
-            >
-              <Package size={15} /> Products ({products.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'categories' ? 'active' : ''}
-              onClick={() => setTab('categories')}
-            >
-              <FolderPlus size={15} /> Categories ({categories.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'orders' ? 'active' : ''}
-              onClick={() => setTab('orders')}
-            >
-              <ShoppingBag size={15} /> Orders ({orders.length})
-            </button>
-            <button
-              type="button"
-              className={tab === 'posters' ? 'active' : ''}
-              onClick={() => setTab('posters')}
-            >
-              <LayoutTemplate size={15} /> Poster Templates ({posterTemplates.length})
-            </button>
-          </div>
-        )}
-
-        {statusBanner && (
-          <div className="admin-status-banner">
-            <Check size={16} /> <span>{statusBanner}</span>
-          </div>
-        )}
-        {errorBanner && (
-          <div className="admin-error-banner">
-            <ShieldAlert size={16} /> <span>{errorBanner}</span>
-          </div>
-        )}
-        {rulesMissing && (
-          <div className="admin-panel admin-seed-box">
-            <div>
-              <h3>Action Required: Publish Firestore Security Rules on virintern-store</h3>
-              <p>
-                You are signed in as the authorized admin (<code>{user?.uid}</code>), and your{' '}
-                <code>virintern-store</code> Firestore database currently has default locked rules blocking all reads and writes until <code>firestore.rules</code> is published in the Firebase Console.
-              </p>
-            </div>
-            <div className="admin-actions-row">
-              <button type="button" className="button button-dark" onClick={handleCopyRules}>
-                {rulesCopied ? 'Copied firestore.rules!' : 'Copy firestore.rules'}
-              </button>
-              <a
-                href="https://console.firebase.google.com/project/virintern-store/firestore/rules"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="admin-btn-secondary"
-              >
-                Open Firebase Rules Console
-              </a>
+        <div className={!rulesMissing ? 'admin-layout' : 'admin-layout-single'}>
+          {!rulesMissing && (
+            <aside className="admin-sidebar" aria-label="Admin Dashboard Navigation">
+              <div className="admin-sidebar-section">STORE MANAGEMENT</div>
               <button
                 type="button"
-                className="admin-btn-secondary"
-                onClick={() => loadData(user)}
+                className={tab === 'overview' ? 'active' : ''}
+                onClick={() => setTab('overview')}
               >
-                <RefreshCw size={14} /> Verify &amp; Load Dashboard
+                <Layers size={15} /> Overview
               </button>
-            </div>
-            {rulesText && <pre className="admin-rules-preview">{rulesText}</pre>}
-          </div>
-        )}
+              <button
+                type="button"
+                className={tab === 'products' ? 'active' : ''}
+                onClick={() => setTab('products')}
+              >
+                <Package size={15} /> Products ({products.length})
+              </button>
+              <button
+                type="button"
+                className={tab === 'categories' ? 'active' : ''}
+                onClick={() => setTab('categories')}
+              >
+                <FolderPlus size={15} /> Categories ({categories.length})
+              </button>
+              <button
+                type="button"
+                className={tab === 'orders' ? 'active' : ''}
+                onClick={() => setTab('orders')}
+              >
+                <ShoppingBag size={15} /> Orders ({orders.length})
+              </button>
 
-        {loading ? (
-          <div className="admin-panel">Loading dashboard data from Firestore...</div>
-        ) : !rulesMissing ? (
-          <>
-            {tab === 'overview' && (
+              <div className="admin-sidebar-section">CREATIVE TOOLS (ADMIN ONLY)</div>
+              <button
+                type="button"
+                className={tab === 'poster-studio' ? 'active' : ''}
+                onClick={() => setTab('poster-studio')}
+              >
+                <Palette size={15} /> Poster Studio
+              </button>
+              <button
+                type="button"
+                className={tab === 'posters' ? 'active' : ''}
+                onClick={() => setTab('posters')}
+              >
+                <LayoutTemplate size={15} /> Poster Templates ({posterTemplates.length})
+              </button>
+            </aside>
+          )}
+
+          <div className="admin-main-col">
+            {statusBanner && (
+              <div className="admin-status-banner">
+                <Check size={16} /> <span>{statusBanner}</span>
+              </div>
+            )}
+            {errorBanner && (
+              <div className="admin-error-banner">
+                <ShieldAlert size={16} /> <span>{errorBanner}</span>
+              </div>
+            )}
+            {rulesMissing && (
+              <div className="admin-panel admin-seed-box">
+                <div>
+                  <h3>Action Required: Publish Firestore Security Rules on virintern-store</h3>
+                  <p>
+                    You are signed in as the authorized admin (<code>{user?.uid}</code>), and your{' '}
+                    <code>virintern-store</code> Firestore database currently has default locked rules blocking all reads and writes until <code>firestore.rules</code> is published in the Firebase Console.
+                  </p>
+                </div>
+                <div className="admin-actions-row">
+                  <button type="button" className="button button-dark" onClick={handleCopyRules}>
+                    {rulesCopied ? 'Copied firestore.rules!' : 'Copy firestore.rules'}
+                  </button>
+                  <a
+                    href="https://console.firebase.google.com/project/virintern-store/firestore/rules"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="admin-btn-secondary"
+                  >
+                    Open Firebase Rules Console
+                  </a>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    onClick={() => loadData(user)}
+                  >
+                    <RefreshCw size={14} /> Verify &amp; Load Dashboard
+                  </button>
+                </div>
+                {rulesText && <pre className="admin-rules-preview">{rulesText}</pre>}
+              </div>
+            )}
+
+            {loading ? (
+              <div className="admin-panel">Loading dashboard data from Firestore...</div>
+            ) : !rulesMissing ? (
+              <>
+                {tab === 'overview' && (
               <section className="admin-overview">
                 <div className="admin-stats-grid">
                   <div className="admin-stat-card">
@@ -1145,17 +1187,26 @@ export default function AdminDashboard() {
               </section>
             )}
 
+            {tab === 'poster-studio' && (
+              <PosterStudio
+                user={user}
+                templates={posterTemplates}
+                posterRulesMissing={posterRulesMissing}
+                onSeedStarterTemplates={handleSeedPosterTemplates}
+                onOpenManageTemplates={() => setTab('posters')}
+              />
+            )}
+
             {tab === 'posters' && (
               <section className="admin-panel">
                 {posterRulesMissing ? (
                   <div className="admin-seed-box">
                     <div>
-                      <h3>Publish Updated firestore.rules for Poster Templates</h3>
+                      <h3>Publish Updated firestore.rules for Admin Poster Templates</h3>
                       <p>
-                        Your <code>virintern-store</code> rules need the new{' '}
+                        Your <code>virintern-store</code> rules need the new admin-only{' '}
                         <code>/posterTemplates</code> rule block published in Firebase Console
-                        before saving custom poster templates to Firestore. Customers can still use
-                        the 12 built-in Poster Studio templates right away.
+                        before saving custom poster templates to Firestore.
                       </p>
                     </div>
                     <div className="admin-actions-row">
@@ -1307,8 +1358,10 @@ export default function AdminDashboard() {
                 )}
               </section>
             )}
-          </>
-        ) : null}
+              </>
+            ) : null}
+          </div>
+        </div>
       </div>
 
       {editorOpen && (
