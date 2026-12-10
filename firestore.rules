@@ -1,0 +1,242 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Helpers
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.uid == 'EKi4xjwgWEQNyU0dNHlUqhCv4Uu1';
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 128 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function isValidHighlights(listVal) {
+      return listVal is list
+        && listVal.size() <= 12
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 200));
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'id', 'slug', 'title', 'category', 'price', 'oldPrice', 'format',
+          'badge', 'description', 'highlights', 'cover', 'coverImageUrl',
+          'featured', 'published', 'archived', 'comingSoon', 'hasDigitalAsset',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'slug', 'title', 'category', 'price', 'oldPrice', 'format',
+          'badge', 'description', 'highlights', 'cover', 'coverImageUrl',
+          'featured', 'published', 'archived', 'comingSoon', 'hasDigitalAsset',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 1000000
+        && (data.oldPrice is int || data.oldPrice is float) && data.oldPrice >= 0 && data.oldPrice <= 1000000
+        && data.format is string && data.format.size() <= 80
+        && data.badge is string && data.badge.size() <= 40
+        && data.description is string && data.description.size() <= 2500
+        && isValidHighlights(data.highlights)
+        && data.cover is string && data.cover.size() >= 1 && data.cover.size() <= 60
+        && data.coverImageUrl is string && data.coverImageUrl.size() <= 200000
+        && data.featured is bool
+        && data.published is bool
+        && data.archived is bool
+        && data.comingSoon is bool
+        && data.hasDigitalAsset is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['id', 'name', 'slug', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'slug', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && isValidSlug(data.slug)
+        && (data.sortOrder is int || data.sortOrder is float) && data.sortOrder >= 0 && data.sortOrder <= 10000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProductSecret(data) {
+      return data.keys().hasAll([
+          'productId', 'assetType', 'fileName', 'privateUrl', 'serverAssetId', 'deliveryNote', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'productId', 'assetType', 'fileName', 'privateUrl', 'serverAssetId', 'deliveryNote', 'updatedAt'
+        ])
+        && isValidId(data.productId)
+        && data.assetType in ['none', 'file', 'external_url']
+        && data.fileName is string && data.fileName.size() <= 200
+        && data.privateUrl is string && data.privateUrl.size() <= 1000
+        && data.serverAssetId is string && data.serverAssetId.size() <= 200
+        && data.deliveryNote is string && data.deliveryNote.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderId', 'productId', 'productTitle', 'amount', 'currency',
+          'customerName', 'customerEmail', 'customerPhone', 'paymentProvider',
+          'paymentStatus', 'cashfreeOrderId', 'fulfillmentStatus', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'orderId', 'productId', 'productTitle', 'amount', 'currency',
+          'customerName', 'customerEmail', 'customerPhone', 'paymentProvider',
+          'paymentStatus', 'cashfreeOrderId', 'fulfillmentStatus', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.orderId) && data.orderId.size() >= 4
+        && isValidId(data.productId)
+        && data.productTitle is string && data.productTitle.size() >= 1 && data.productTitle.size() <= 160
+        && (data.amount is int || data.amount is float) && data.amount >= 0 && data.amount <= 1000000
+        && data.currency == 'INR'
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && data.customerEmail is string && data.customerEmail.size() >= 3 && data.customerEmail.size() <= 160
+        && data.customerPhone is string && data.customerPhone.size() >= 7 && data.customerPhone.size() <= 24
+        && data.paymentProvider == 'cashfree'
+        && data.paymentStatus in ['pending', 'paid', 'failed', 'not_configured']
+        && data.cashfreeOrderId is string && data.cashfreeOrderId.size() <= 128
+        && data.fulfillmentStatus in ['pending', 'fulfilled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStoreMeta(data) {
+      return data.keys().hasAll(['initialized', 'updatedAt'])
+        && data.keys().hasOnly(['initialized', 'updatedAt'])
+        && data.initialized is bool
+        && data.updatedAt is timestamp;
+    }
+
+    // Products: Public reads only published + non-archived products; Admin full control
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (isAdmin() || (existing().published == true && existing().archived == false));
+      allow list: if isAdmin() || (existing().published == true && existing().archived == false);
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == productId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProduct(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Categories: Public read; Admin write
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == categoryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(categoryId)
+        && isValidCategory(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(categoryId);
+    }
+
+    // Product Secrets: Strictly Admin-only (protects private digital product files)
+    match /productSecrets/{productId} {
+      allow get: if isAdmin() && isValidId(productId);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(productId)
+        && isValidProductSecret(incoming())
+        && incoming().productId == productId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(productId)
+        && isValidProductSecret(incoming())
+        && incoming().productId == existing().productId
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Orders: Customers can create pending orders validated against published product price;
+    // Admin can read/list/update/delete orders. Public cannot read or modify payment status.
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == orderId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().paymentStatus in ['pending', 'not_configured']
+            && incoming().fulfillmentStatus == 'pending'
+            && exists(/databases/$(database)/documents/products/$(incoming().productId))
+            && get(/databases/$(database)/documents/products/$(incoming().productId)).data.published == true
+            && get(/databases/$(database)/documents/products/$(incoming().productId)).data.archived == false
+            && get(/databases/$(database)/documents/products/$(incoming().productId)).data.comingSoon == false
+            && incoming().amount == get(/databases/$(database)/documents/products/$(incoming().productId)).data.price
+          )
+        );
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().orderId == existing().orderId
+        && incoming().productId == existing().productId
+        && incoming().amount == existing().amount
+        && incoming().currency == existing().currency
+        && incoming().customerName == existing().customerName
+        && incoming().customerEmail == existing().customerEmail
+        && incoming().customerPhone == existing().customerPhone
+        && incoming().paymentProvider == existing().paymentProvider
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'paymentStatus', 'fulfillmentStatus', 'cashfreeOrderId', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Store catalog initialization metadata
+    match /storeMeta/{metaId} {
+      allow get: if isValidId(metaId) && metaId == 'catalog';
+      allow create, update: if isAdmin()
+        && isValidId(metaId)
+        && metaId == 'catalog'
+        && isValidStoreMeta(incoming())
+        && incoming().updatedAt == request.time;
+    }
+  }
+}

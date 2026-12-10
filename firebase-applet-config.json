@@ -1,0 +1,10 @@
+{
+  "projectId": "virintern-store",
+  "appId": "1:775052030884:web:dd785779a62d6b53708731",
+  "apiKey": "AIzaSyBDWfOLmLXxPr6jWGIcQ1c5zlkwmZwOaCo",
+  "authDomain": "virintern-store.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "virintern-store.firebasestorage.app",
+  "messagingSenderId": "775052030884",
+  "measurementId": "G-S4E0QY1ZMB"
+}

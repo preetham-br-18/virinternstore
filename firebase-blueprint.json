@@ -1,0 +1,330 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "Public digital store product listing stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique product document identifier."
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z0-9\\-]+$",
+          "description": "URL-friendly product slug."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Display title of the product."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Category name."
+        },
+        "price": {
+          "type": "number",
+          "description": "Current price in INR."
+        },
+        "oldPrice": {
+          "type": "number",
+          "description": "Original crossed-out price in INR (0 if none)."
+        },
+        "format": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Format label such as Digital eBook · PDF."
+        },
+        "badge": {
+          "type": "string",
+          "maxLength": 40,
+          "description": "Optional product badge label."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2500,
+          "description": "Detailed product description."
+        },
+        "highlights": {
+          "type": "array",
+          "description": "Included highlight points (max 12)."
+        },
+        "cover": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Built-in cover template key or custom."
+        },
+        "coverImageUrl": {
+          "type": "string",
+          "maxLength": 200000,
+          "description": "Optional HTTPS image URL or compressed WebP/JPEG data URI."
+        },
+        "featured": {
+          "type": "boolean",
+          "description": "Whether the product is marked as featured."
+        },
+        "published": {
+          "type": "boolean",
+          "description": "Whether the product is publicly visible in the store."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the product is archived."
+        },
+        "comingSoon": {
+          "type": "boolean",
+          "description": "Whether the product is marked as coming soon."
+        },
+        "hasDigitalAsset": {
+          "type": "boolean",
+          "description": "Whether a protected digital asset is linked to this product."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "slug",
+        "title",
+        "category",
+        "price",
+        "oldPrice",
+        "format",
+        "badge",
+        "description",
+        "highlights",
+        "cover",
+        "coverImageUrl",
+        "featured",
+        "published",
+        "archived",
+        "comingSoon",
+        "hasDigitalAsset",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Store product category.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "sortOrder": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "slug", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "ProductSecret": {
+      "title": "ProductSecret",
+      "description": "Admin-only private digital asset metadata for a product.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetType": {
+          "type": "string",
+          "enum": ["none", "file", "external_url"]
+        },
+        "fileName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "privateUrl": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "serverAssetId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "deliveryNote": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "productId",
+        "assetType",
+        "fileName",
+        "privateUrl",
+        "serverAssetId",
+        "deliveryNote",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer checkout order record. Readable and updatable only by admin.",
+      "type": "object",
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "amount": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR"]
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "customerPhone": {
+          "type": "string",
+          "minLength": 7,
+          "maxLength": 24
+        },
+        "paymentProvider": {
+          "type": "string",
+          "enum": ["cashfree"]
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["pending", "paid", "failed", "not_configured"]
+        },
+        "cashfreeOrderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "fulfillmentStatus": {
+          "type": "string",
+          "enum": ["pending", "fulfilled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "orderId",
+        "productId",
+        "productTitle",
+        "amount",
+        "currency",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "paymentProvider",
+        "paymentStatus",
+        "cashfreeOrderId",
+        "fulfillmentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StoreMeta": {
+      "title": "StoreMeta",
+      "description": "Catalog initialization metadata.",
+      "type": "object",
+      "properties": {
+        "initialized": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["initialized", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Store products catalog; published non-archived products are readable publicly, writes restricted to admin UID."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Store categories; readable publicly, writes restricted to admin UID."
+    },
+    "/productSecrets/{productId}": {
+      "schema": { "$ref": "#/entities/ProductSecret" },
+      "description": "Private digital product file references; strictly admin-only read and write."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders; public can only create pending orders matching published product prices, admin can read/update/delete."
+    },
+    "/storeMeta/{metaId}": {
+      "schema": { "$ref": "#/entities/StoreMeta" },
+      "description": "Catalog metadata document."
+    }
+  }
+}

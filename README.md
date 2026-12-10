@@ -6,7 +6,7 @@ A clean, responsive React + Vite storefront starter for `virinternstore.vercel.a
 - Responsive homepage and product catalogue
 - Category filters and product search
 - Product detail pages (`/product/<slug>`)
-- Sample editable product data in `src/products.js`
+- Sample editable product data in `products.js`
 - Designed sample ebook covers (CSS artwork; no external image assets required)
 - Vercel-ready Vite build configuration
 
@@ -25,9 +25,9 @@ A clean, responsive React + Vite storefront starter for `virinternstore.vercel.a
 6. Deploy and connect `virinternstore.vercel.app` to the new Vercel project.
 
 ## Add or edit products
-Edit `src/products.js`. Each product has an `id`, `slug`, `title`, `category`, `price`, `description`, `highlights`, and `cover`.
+Edit `products.js`. Each product has an `id`, `slug`, `title`, `category`, `price`, `description`, `highlights`, and `cover`.
 
-For a new product, add an object to the `products` array. Use a unique `slug`; its product page will be `/product/<slug>`. Available sample cover keys are `interview-ebook`, `resume-starter`, and `developer-toolkit`. You can add more cover styles in `src/styles.css` and `Cover` in `src/main.jsx`.
+For a new product, add an object to the `products` array. Use a unique `slug`; its product page will be `/product/<slug>`. Available sample cover keys are `interview-ebook`, `resume-starter`, and `developer-toolkit`. You can add more cover styles in `styles.css` and `Cover` in `main.jsx`.
 
 ## Important: payments and downloads are not enabled yet
 This starter is a frontend foundation. The purchase button intentionally shows a setup notice and **does not collect money or claim a purchase succeeded**. Before selling, connect a secure backend that:
