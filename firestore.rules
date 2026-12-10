@@ -133,6 +133,68 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidPosterElement(el) {
+      return el is map
+        && el.keys().hasAll([
+          'id', 'label', 'text', 'x', 'y', 'width',
+          'fontSize', 'fontFamily', 'fontWeight', 'color', 'align'
+        ])
+        && el.keys().hasOnly([
+          'id', 'label', 'text', 'x', 'y', 'width',
+          'fontSize', 'fontFamily', 'fontWeight', 'color', 'align'
+        ])
+        && el.id is string && el.id.size() >= 1 && el.id.size() <= 64
+        && el.label is string && el.label.size() <= 60
+        && el.text is string && el.text.size() <= 500
+        && (el.x is int || el.x is float) && el.x >= 0 && el.x <= 100
+        && (el.y is int || el.y is float) && el.y >= 0 && el.y <= 100
+        && (el.width is int || el.width is float) && el.width >= 10 && el.width <= 100
+        && (el.fontSize is int || el.fontSize is float) && el.fontSize >= 12 && el.fontSize <= 180
+        && el.fontFamily is string && el.fontFamily.size() >= 1 && el.fontFamily.size() <= 60
+        && (el.fontWeight is int || el.fontWeight is float) && el.fontWeight >= 300 && el.fontWeight <= 900
+        && el.color is string && el.color.size() >= 3 && el.color.size() <= 40
+        && el.align in ['left', 'center', 'right'];
+    }
+
+    function isValidColorSchemes(listVal) {
+      return listVal is list
+        && listVal.size() <= 8
+        && (listVal.size() == 0 || (
+          listVal[0] is map
+          && listVal[0].keys().hasOnly(['name', 'backgroundColor', 'accentColor', 'textColor'])
+        ));
+    }
+
+    function isValidPosterTemplate(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'format', 'width', 'height',
+          'backgroundColor', 'accentColor', 'backgroundStyle', 'backgroundImageUrl',
+          'colorSchemes', 'elements', 'published', 'archived', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'title', 'category', 'format', 'width', 'height',
+          'backgroundColor', 'accentColor', 'backgroundStyle', 'backgroundImageUrl',
+          'colorSchemes', 'elements', 'published', 'archived', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.format in ['portrait', 'square', 'landscape']
+        && (data.width is int || data.width is float) && data.width >= 300 && data.width <= 4000
+        && (data.height is int || data.height is float) && data.height >= 300 && data.height <= 4000
+        && data.backgroundColor is string && data.backgroundColor.size() >= 3 && data.backgroundColor.size() <= 40
+        && data.accentColor is string && data.accentColor.size() >= 3 && data.accentColor.size() <= 40
+        && data.backgroundStyle is string && data.backgroundStyle.size() >= 1 && data.backgroundStyle.size() <= 40
+        && data.backgroundImageUrl is string && data.backgroundImageUrl.size() <= 200000
+        && isValidColorSchemes(data.colorSchemes)
+        && data.elements is list && data.elements.size() <= 20
+        && (data.elements.size() == 0 || isValidPosterElement(data.elements[0]))
+        && data.published is bool
+        && data.archived is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     // Products: Public reads only published + non-archived products; Admin full control
     match /products/{productId} {
       allow get: if isValidId(productId) && (isAdmin() || (existing().published == true && existing().archived == false));
@@ -237,6 +299,25 @@ service cloud.firestore {
         && metaId == 'catalog'
         && isValidStoreMeta(incoming())
         && incoming().updatedAt == request.time;
+    }
+
+    // Poster Studio templates: Public reads published + non-archived templates; Admin full control
+    match /posterTemplates/{templateId} {
+      allow get: if isValidId(templateId) && (isAdmin() || (existing().published == true && existing().archived == false));
+      allow list: if isAdmin() || (existing().published == true && existing().archived == false);
+      allow create: if isAdmin()
+        && isValidId(templateId)
+        && isValidPosterTemplate(incoming())
+        && incoming().id == templateId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(templateId)
+        && isValidPosterTemplate(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(templateId);
     }
   }
 }

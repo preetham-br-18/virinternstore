@@ -10,6 +10,7 @@ import {
   FolderPlus,
   Image as ImageIcon,
   Layers,
+  LayoutTemplate,
   LogOut,
   Package,
   Plus,
@@ -30,18 +31,29 @@ import {
 } from './firebaseClient';
 import {
   deleteAdminCategory,
+  deleteAdminPosterTemplate,
   deleteAdminProduct,
   fetchAdminDashboardData,
   saveAdminCategory,
+  saveAdminPosterTemplate,
   saveAdminProduct,
   seedStarterCatalog,
+  seedStarterPosterTemplates,
   slugify,
   updateAdminOrder,
+  updateAdminPosterTemplateFlags,
   updateAdminProductFlags,
   uploadPrivateDigitalAsset,
   verifyAdminWithBackend,
 } from './storeService';
 import { formatPrice } from './products';
+import PosterCanvasView from './PosterCanvasView';
+import {
+  BACKGROUND_STYLES,
+  POSTER_CATEGORIES,
+  POSTER_FONTS,
+  POSTER_FORMATS,
+} from './posterTemplates';
 
 function compressImageToDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -102,6 +114,79 @@ const EMPTY_FORM = {
   deliveryNote: '',
 };
 
+const EMPTY_POSTER_FORM = {
+  id: '',
+  title: '',
+  category: POSTER_CATEGORIES[0],
+  format: 'portrait',
+  width: 1080,
+  height: 1350,
+  backgroundColor: '#101c37',
+  accentColor: '#d9b77d',
+  backgroundStyle: 'editorial-navy',
+  backgroundImageUrl: '',
+  published: true,
+  archived: false,
+  colorSchemes: [
+    { name: 'Default', backgroundColor: '#101c37', accentColor: '#d9b77d', textColor: '#ffffff' },
+    { name: 'Light Paper', backgroundColor: '#f7f5f0', accentColor: '#b38a4f', textColor: '#17233e' },
+  ],
+  elements: [
+    {
+      id: 'eyebrow',
+      label: 'Eyebrow',
+      text: 'FEATURED ANNOUNCEMENT',
+      x: 9,
+      y: 10,
+      width: 82,
+      fontSize: 26,
+      fontFamily: 'Space Mono',
+      fontWeight: 700,
+      color: '#d9b77d',
+      align: 'left',
+    },
+    {
+      id: 'heading',
+      label: 'Main Heading',
+      text: 'Your Bold\nPoster Title',
+      x: 9,
+      y: 20,
+      width: 82,
+      fontSize: 88,
+      fontFamily: 'Manrope',
+      fontWeight: 800,
+      color: '#ffffff',
+      align: 'left',
+    },
+    {
+      id: 'subtitle',
+      label: 'Subtitle',
+      text: 'Add key date, offer, or description here.',
+      x: 9,
+      y: 55,
+      width: 80,
+      fontSize: 32,
+      fontFamily: 'DM Sans',
+      fontWeight: 500,
+      color: '#d8e0ed',
+      align: 'left',
+    },
+    {
+      id: 'contact',
+      label: 'Contact Details',
+      text: 'virinternstore.vercel.app  ·  support@virintern.com',
+      x: 9,
+      y: 84,
+      width: 82,
+      fontSize: 25,
+      fontFamily: 'Manrope',
+      fontWeight: 700,
+      color: '#d9b77d',
+      align: 'left',
+    },
+  ],
+};
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
   const [authReady, setAuthReady] = useState(false);
@@ -113,6 +198,8 @@ export default function AdminDashboard() {
   const [categories, setCategories] = useState([]);
   const [orders, setOrders] = useState([]);
   const [secrets, setSecrets] = useState({});
+  const [posterTemplates, setPosterTemplates] = useState([]);
+  const [posterRulesMissing, setPosterRulesMissing] = useState(false);
   const [metaInitialized, setMetaInitialized] = useState(false);
   const [serverStatus, setServerStatus] = useState(null);
   const [statusBanner, setStatusBanner] = useState('');
@@ -129,6 +216,13 @@ export default function AdminDashboard() {
   const [savingProduct, setSavingProduct] = useState(false);
   const [uploadingAsset, setUploadingAsset] = useState(false);
 
+  // Poster Template modal state
+  const [posterEditorOpen, setPosterEditorOpen] = useState(false);
+  const [isNewPoster, setIsNewPoster] = useState(true);
+  const [posterForm, setPosterForm] = useState(EMPTY_POSTER_FORM);
+  const [savingPoster, setSavingPoster] = useState(false);
+  const [posterFilter, setPosterFilter] = useState('all');
+
   // Category state
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryOrder, setNewCategoryOrder] = useState(1);
@@ -137,12 +231,15 @@ export default function AdminDashboard() {
     setLoading(true);
     setErrorBanner('');
     setRulesMissing(false);
+    setPosterRulesMissing(false);
     try {
       const data = await fetchAdminDashboardData(activeUser);
       setProducts(data.products);
       setCategories(data.categories);
       setOrders(data.orders);
       setSecrets(data.secrets);
+      setPosterTemplates(data.posterTemplates || []);
+      setPosterRulesMissing(Boolean(data.posterRulesMissing));
       setMetaInitialized(data.metaInitialized);
       setServerStatus(data.serverStatus);
       if (data.rulesMissing) {
@@ -240,6 +337,13 @@ export default function AdminDashboard() {
     if (productFilter === 'archived') return products.filter((p) => p.archived);
     return products;
   }, [products, productFilter]);
+
+  const filteredPosters = useMemo(() => {
+    if (posterFilter === 'published') return posterTemplates.filter((t) => t.published && !t.archived);
+    if (posterFilter === 'drafts') return posterTemplates.filter((t) => !t.published && !t.archived);
+    if (posterFilter === 'archived') return posterTemplates.filter((t) => t.archived);
+    return posterTemplates;
+  }, [posterTemplates, posterFilter]);
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -448,6 +552,139 @@ export default function AdminDashboard() {
     }
   };
 
+  // Poster Studio Template Admin Actions
+  const handleSeedPosterTemplates = async () => {
+    setErrorBanner('');
+    setStatusBanner('');
+    try {
+      await seedStarterPosterTemplates();
+      setStatusBanner('Imported 12 starter Poster Studio templates into Firestore.');
+      await loadData(user);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to import starter templates.');
+    }
+  };
+
+  const openNewPosterEditor = () => {
+    setIsNewPoster(true);
+    setPosterForm({
+      ...EMPTY_POSTER_FORM,
+      id: `tpl-${Date.now().toString(36)}`,
+      elements: EMPTY_POSTER_FORM.elements.map((el) => ({ ...el })),
+      colorSchemes: EMPTY_POSTER_FORM.colorSchemes.map((s) => ({ ...s })),
+    });
+    setPosterEditorOpen(true);
+  };
+
+  const openEditPosterEditor = (tpl) => {
+    setIsNewPoster(false);
+    setPosterForm({
+      id: tpl.id,
+      title: tpl.title,
+      category: tpl.category,
+      format: tpl.format || 'portrait',
+      width: tpl.width || 1080,
+      height: tpl.height || 1350,
+      backgroundColor: tpl.backgroundColor || '#101c37',
+      accentColor: tpl.accentColor || '#d9b77d',
+      backgroundStyle: tpl.backgroundStyle || 'editorial-navy',
+      backgroundImageUrl: tpl.backgroundImageUrl || '',
+      published: Boolean(tpl.published),
+      archived: Boolean(tpl.archived),
+      colorSchemes: (tpl.colorSchemes || []).map((s) => ({ ...s })),
+      elements: (tpl.elements || []).map((el) => ({ ...el })),
+    });
+    setPosterEditorOpen(true);
+  };
+
+  const handlePosterBgUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setErrorBanner('');
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setPosterForm((prev) => ({ ...prev, backgroundImageUrl: dataUrl }));
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Background image upload failed.');
+    }
+  };
+
+  const handleSavePosterTemplate = async (e) => {
+    e.preventDefault();
+    setSavingPoster(true);
+    setErrorBanner('');
+    setStatusBanner('');
+    try {
+      await saveAdminPosterTemplate(posterForm, isNewPoster);
+      setPosterEditorOpen(false);
+      setStatusBanner(`Saved poster template "${posterForm.title}".`);
+      await loadData(user);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to save poster template.');
+    } finally {
+      setSavingPoster(false);
+    }
+  };
+
+  const handleTogglePosterFlag = async (tpl, patch, label) => {
+    setErrorBanner('');
+    try {
+      await updateAdminPosterTemplateFlags(tpl, patch);
+      setStatusBanner(`Updated "${tpl.title}": ${label}.`);
+      await loadData(user);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to update poster template.');
+    }
+  };
+
+  const handleDeletePosterTemplate = async (tpl) => {
+    setErrorBanner('');
+    try {
+      await deleteAdminPosterTemplate(tpl.id);
+      setStatusBanner(`Deleted poster template "${tpl.title}".`);
+      await loadData(user);
+    } catch (err) {
+      setErrorBanner(err instanceof Error ? err.message : 'Failed to delete poster template.');
+    }
+  };
+
+  const updatePosterFormElement = (idx, patch) => {
+    setPosterForm((prev) => ({
+      ...prev,
+      elements: prev.elements.map((el, i) => (i === idx ? { ...el, ...patch } : el)),
+    }));
+  };
+
+  const addPosterFormElement = () => {
+    if (posterForm.elements.length >= 20) return;
+    setPosterForm((prev) => ({
+      ...prev,
+      elements: [
+        ...prev.elements,
+        {
+          id: `field-${Date.now().toString(36)}`,
+          label: `Field ${prev.elements.length + 1}`,
+          text: 'Editable text field',
+          x: 10,
+          y: 45,
+          width: 80,
+          fontSize: 32,
+          fontFamily: 'DM Sans',
+          fontWeight: 600,
+          color: '#ffffff',
+          align: 'left',
+        },
+      ],
+    }));
+  };
+
+  const removePosterFormElement = (idx) => {
+    setPosterForm((prev) => ({
+      ...prev,
+      elements: prev.elements.filter((_, i) => i !== idx),
+    }));
+  };
+
   if (!authReady) {
     return (
       <main className="admin-shell">
@@ -541,6 +778,13 @@ export default function AdminDashboard() {
               onClick={() => setTab('orders')}
             >
               <ShoppingBag size={15} /> Orders ({orders.length})
+            </button>
+            <button
+              type="button"
+              className={tab === 'posters' ? 'active' : ''}
+              onClick={() => setTab('posters')}
+            >
+              <LayoutTemplate size={15} /> Poster Templates ({posterTemplates.length})
             </button>
           </div>
         )}
@@ -900,6 +1144,169 @@ export default function AdminDashboard() {
                 )}
               </section>
             )}
+
+            {tab === 'posters' && (
+              <section className="admin-panel">
+                {posterRulesMissing ? (
+                  <div className="admin-seed-box">
+                    <div>
+                      <h3>Publish Updated firestore.rules for Poster Templates</h3>
+                      <p>
+                        Your <code>virintern-store</code> rules need the new{' '}
+                        <code>/posterTemplates</code> rule block published in Firebase Console
+                        before saving custom poster templates to Firestore. Customers can still use
+                        the 12 built-in Poster Studio templates right away.
+                      </p>
+                    </div>
+                    <div className="admin-actions-row">
+                      <button type="button" className="button button-dark" onClick={handleCopyRules}>
+                        {rulesCopied ? 'Copied firestore.rules!' : 'Copy Updated firestore.rules'}
+                      </button>
+                      <a
+                        href="https://console.firebase.google.com/project/virintern-store/firestore/rules"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="admin-btn-secondary"
+                      >
+                        Open Firebase Rules Console
+                      </a>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="admin-panel-head">
+                      <div className="admin-filter-pills">
+                        {['all', 'published', 'drafts', 'archived'].map((f) => (
+                          <button
+                            key={f}
+                            type="button"
+                            className={posterFilter === f ? 'active' : ''}
+                            onClick={() => setPosterFilter(f)}
+                          >
+                            {f.charAt(0).toUpperCase() + f.slice(1)}
+                          </button>
+                        ))}
+                      </div>
+                      <div className="admin-actions-row">
+                        {posterTemplates.length === 0 && (
+                          <button
+                            type="button"
+                            className="admin-btn-secondary"
+                            onClick={handleSeedPosterTemplates}
+                          >
+                            <Plus size={15} /> Import 12 Starter Templates
+                          </button>
+                        )}
+                        <button type="button" className="button button-dark" onClick={openNewPosterEditor}>
+                          <Plus size={16} /> Add Poster Template
+                        </button>
+                      </div>
+                    </div>
+
+                    {filteredPosters.length === 0 ? (
+                      <div className="admin-empty">
+                        No Firestore poster templates saved yet. Click{' '}
+                        <b>Import 12 Starter Templates</b> to manage built-in designs in Firestore,
+                        or click <b>Add Poster Template</b> to create a new design.
+                      </div>
+                    ) : (
+                      <div className="admin-table-wrap">
+                        <table className="admin-table">
+                          <thead>
+                            <tr>
+                              <th>Template</th>
+                              <th>Category</th>
+                              <th>Format</th>
+                              <th>Fields</th>
+                              <th>Status</th>
+                              <th>Actions</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {filteredPosters.map((tpl) => (
+                              <tr key={tpl.id}>
+                                <td>
+                                  <div className="admin-prod-cell">
+                                    <PosterCanvasView template={tpl} maxWidth={48} maxHeight={60} />
+                                    <div>
+                                      <strong>{tpl.title}</strong>
+                                      <small>{tpl.id}</small>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td>{tpl.category}</td>
+                                <td>
+                                  {tpl.format} ({tpl.width}×{tpl.height})
+                                </td>
+                                <td>{tpl.elements?.length || 0} layers</td>
+                                <td>
+                                  <span
+                                    className={`admin-tag ${
+                                      tpl.published && !tpl.archived ? 'green' : 'gray'
+                                    }`}
+                                  >
+                                    {tpl.archived
+                                      ? 'Archived'
+                                      : tpl.published
+                                      ? 'Published'
+                                      : 'Unpublished'}
+                                  </span>
+                                </td>
+                                <td>
+                                  <div className="admin-row-actions">
+                                    <button
+                                      type="button"
+                                      title="Edit"
+                                      onClick={() => openEditPosterEditor(tpl)}
+                                    >
+                                      <Edit3 size={15} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title={tpl.published ? 'Unpublish' : 'Publish'}
+                                      onClick={() =>
+                                        handleTogglePosterFlag(
+                                          tpl,
+                                          { published: !tpl.published },
+                                          tpl.published ? 'Unpublished' : 'Published'
+                                        )
+                                      }
+                                    >
+                                      {tpl.published ? <EyeOff size={15} /> : <Eye size={15} />}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      title={tpl.archived ? 'Restore' : 'Archive'}
+                                      onClick={() =>
+                                        handleTogglePosterFlag(
+                                          tpl,
+                                          { archived: !tpl.archived },
+                                          tpl.archived ? 'Restored' : 'Archived'
+                                        )
+                                      }
+                                    >
+                                      <Archive size={15} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="danger"
+                                      title="Delete permanently"
+                                      onClick={() => handleDeletePosterTemplate(tpl)}
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </section>
+            )}
           </>
         ) : null}
       </div>
@@ -1169,6 +1576,288 @@ export default function AdminDashboard() {
                 </button>
                 <button type="submit" className="button button-dark" disabled={savingProduct}>
                   {savingProduct ? 'Saving...' : 'Save Product'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {posterEditorOpen && (
+        <div className="admin-modal-backdrop">
+          <div className="admin-modal admin-poster-modal">
+            <div className="admin-modal-head">
+              <h2>{isNewPoster ? 'Add Poster Template' : 'Edit Poster Template'}</h2>
+              <button
+                type="button"
+                onClick={() => setPosterEditorOpen(false)}
+                aria-label="Close"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {errorBanner && (
+              <div className="admin-error-banner">
+                <ShieldAlert size={16} /> <span>{errorBanner}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleSavePosterTemplate} className="admin-editor-form">
+              <div className="admin-poster-builder-top">
+                <div className="admin-poster-live-preview">
+                  <PosterCanvasView template={posterForm} maxWidth={230} maxHeight={290} />
+                </div>
+
+                <div className="admin-form-grid">
+                  <label className="admin-field">
+                    <span>Template Title *</span>
+                    <input
+                      type="text"
+                      required
+                      value={posterForm.title}
+                      onChange={(e) => setPosterForm({ ...posterForm, title: e.target.value })}
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Category *</span>
+                    <select
+                      value={posterForm.category}
+                      onChange={(e) => setPosterForm({ ...posterForm, category: e.target.value })}
+                    >
+                      {POSTER_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Format &amp; Dimensions *</span>
+                    <select
+                      value={posterForm.format}
+                      onChange={(e) => {
+                        const fmt = POSTER_FORMATS[e.target.value] || POSTER_FORMATS.portrait;
+                        setPosterForm({
+                          ...posterForm,
+                          format: fmt.id,
+                          width: fmt.width,
+                          height: fmt.height,
+                        });
+                      }}
+                    >
+                      {Object.values(POSTER_FORMATS).map((fmt) => (
+                        <option key={fmt.id} value={fmt.id}>
+                          {fmt.label} ({fmt.width}×{fmt.height})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Artwork Style</span>
+                    <select
+                      value={posterForm.backgroundStyle}
+                      onChange={(e) =>
+                        setPosterForm({ ...posterForm, backgroundStyle: e.target.value })
+                      }
+                    >
+                      {BACKGROUND_STYLES.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Background Color</span>
+                    <input
+                      type="color"
+                      value={posterForm.backgroundColor}
+                      onChange={(e) =>
+                        setPosterForm({ ...posterForm, backgroundColor: e.target.value })
+                      }
+                    />
+                  </label>
+
+                  <label className="admin-field">
+                    <span>Accent Color</span>
+                    <input
+                      type="color"
+                      value={posterForm.accentColor}
+                      onChange={(e) =>
+                        setPosterForm({ ...posterForm, accentColor: e.target.value })
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="admin-cover-box">
+                <div className="admin-cover-inputs">
+                  <label className="admin-field">
+                    <span>
+                      <ImageIcon size={14} /> Template Background Image URL (or compressed upload)
+                    </span>
+                    <input
+                      type="url"
+                      value={
+                        posterForm.backgroundImageUrl.startsWith('data:')
+                          ? ''
+                          : posterForm.backgroundImageUrl
+                      }
+                      onChange={(e) =>
+                        setPosterForm({ ...posterForm, backgroundImageUrl: e.target.value })
+                      }
+                      placeholder="https://example.com/poster-bg.jpg"
+                    />
+                  </label>
+                  <div className="admin-upload-row">
+                    <label className="admin-upload-btn">
+                      <Upload size={14} /> Upload Background Image
+                      <input type="file" accept="image/*" onChange={handlePosterBgUpload} hidden />
+                    </label>
+                    {posterForm.backgroundImageUrl && (
+                      <button
+                        type="button"
+                        className="admin-btn-secondary"
+                        onClick={() => setPosterForm({ ...posterForm, backgroundImageUrl: '' })}
+                      >
+                        Remove Background
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="admin-secret-box">
+                <div className="admin-panel-head">
+                  <h4>Editable Text Fields ({posterForm.elements.length}/20)</h4>
+                  <button
+                    type="button"
+                    className="admin-btn-secondary"
+                    onClick={addPosterFormElement}
+                  >
+                    <Plus size={14} /> Add Field
+                  </button>
+                </div>
+
+                <div className="admin-poster-fields-list">
+                  {posterForm.elements.map((el, idx) => (
+                    <div key={el.id} className="admin-poster-field-card">
+                      <div className="admin-poster-field-head">
+                        <input
+                          type="text"
+                          value={el.label}
+                          onChange={(e) => updatePosterFormElement(idx, { label: e.target.value })}
+                          placeholder="Field label"
+                        />
+                        <button
+                          type="button"
+                          className="admin-icon-danger"
+                          onClick={() => removePosterFormElement(idx)}
+                          aria-label="Remove field"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                      <textarea
+                        rows={2}
+                        value={el.text}
+                        onChange={(e) => updatePosterFormElement(idx, { text: e.target.value })}
+                        placeholder="Default text"
+                      />
+                      <div className="admin-poster-field-controls">
+                        <select
+                          value={el.fontFamily}
+                          onChange={(e) =>
+                            updatePosterFormElement(idx, { fontFamily: e.target.value })
+                          }
+                        >
+                          {POSTER_FONTS.map((f) => (
+                            <option key={f.id} value={f.id}>
+                              {f.id}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          min={14}
+                          max={160}
+                          value={el.fontSize}
+                          onChange={(e) =>
+                            updatePosterFormElement(idx, { fontSize: Number(e.target.value) })
+                          }
+                          title="Font size (px)"
+                        />
+                        <select
+                          value={el.align}
+                          onChange={(e) => updatePosterFormElement(idx, { align: e.target.value })}
+                        >
+                          <option value="left">Left</option>
+                          <option value="center">Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                        <input
+                          type="number"
+                          min={3}
+                          max={90}
+                          value={el.x}
+                          onChange={(e) => updatePosterFormElement(idx, { x: Number(e.target.value) })}
+                          title="X %"
+                        />
+                        <input
+                          type="number"
+                          min={3}
+                          max={92}
+                          value={el.y}
+                          onChange={(e) => updatePosterFormElement(idx, { y: Number(e.target.value) })}
+                          title="Y %"
+                        />
+                        <input
+                          type="color"
+                          value={el.color}
+                          onChange={(e) => updatePosterFormElement(idx, { color: e.target.value })}
+                          title="Text color"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="admin-checks-row">
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={posterForm.published}
+                    onChange={(e) => setPosterForm({ ...posterForm, published: e.target.checked })}
+                  />
+                  Published (visible in Poster Studio)
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={posterForm.archived}
+                    onChange={(e) => setPosterForm({ ...posterForm, archived: e.target.checked })}
+                  />
+                  Archived
+                </label>
+              </div>
+
+              <div className="admin-modal-foot">
+                <button
+                  type="button"
+                  className="admin-btn-secondary"
+                  onClick={() => setPosterEditorOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="button button-dark" disabled={savingPoster}>
+                  {savingPoster ? 'Saving...' : 'Save Poster Template'}
                 </button>
               </div>
             </form>

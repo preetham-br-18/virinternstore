@@ -303,6 +303,95 @@
         }
       },
       "required": ["initialized", "updatedAt"]
+    },
+    "PosterTemplate": {
+      "title": "PosterTemplate",
+      "description": "Customizable poster template with editable text fields and background settings.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "format": {
+          "type": "string",
+          "enum": ["portrait", "square", "landscape"]
+        },
+        "width": {
+          "type": "number"
+        },
+        "height": {
+          "type": "number"
+        },
+        "backgroundColor": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "accentColor": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "backgroundStyle": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "backgroundImageUrl": {
+          "type": "string",
+          "maxLength": 200000
+        },
+        "colorSchemes": {
+          "type": "array",
+          "description": "Selectable color scheme presets (max 8)."
+        },
+        "elements": {
+          "type": "array",
+          "description": "Editable text elements (max 20)."
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "archived": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "category",
+        "format",
+        "width",
+        "height",
+        "backgroundColor",
+        "accentColor",
+        "backgroundStyle",
+        "backgroundImageUrl",
+        "colorSchemes",
+        "elements",
+        "published",
+        "archived",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -325,6 +414,10 @@
     "/storeMeta/{metaId}": {
       "schema": { "$ref": "#/entities/StoreMeta" },
       "description": "Catalog metadata document."
+    },
+    "/posterTemplates/{templateId}": {
+      "schema": { "$ref": "#/entities/PosterTemplate" },
+      "description": "Customizable Poster Studio templates; published non-archived templates are readable publicly, writes restricted to admin UID."
     }
   }
 }
